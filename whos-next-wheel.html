@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Who's Next? — Classroom Spinner Wheel</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --sky:#3FA9F5; --yellow:#FFCE45; --coral:#FF7A6E; --orange:#FFA344;
+    --purple:#A374FF; --mint:#4FD8B0; --turquoise:#2FC9C0;
+    --ink:#2B2560; --ink-dim:#7A76A8;
+    --paper:#FFFFFF; --card:#F7F6FD; --card-border:#EBE8FB;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; min-height:100%; background:var(--paper); color:var(--ink); font-family:'Nunito',sans-serif; overflow-x:hidden; }
+  button, input{ font-family:inherit; }
+  :focus-visible{ outline:3px solid var(--ink); outline-offset:3px; }
+  .sr-only{ position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+
+  .page{ max-width:760px; margin:0 auto; padding:22px clamp(20px, 6vw, 56px) 50px; position:relative; }
+
+  .sound-toggle{
+    position:fixed; top:14px; left:14px; z-index:30;
+    width:46px; height:46px; border-radius:50%;
+    background:var(--card); border:2px solid var(--card-border);
+    display:flex; align-items:center; justify-content:center;
+    font-size:1.2rem; cursor:pointer; color:var(--ink);
+  }
+  .sound-toggle.off{ opacity:.55; }
+
+  .deco{ position:absolute; pointer-events:none; opacity:.95; animation:floaty 5s ease-in-out infinite; }
+  @media (prefers-reduced-motion: reduce){ .deco{ animation:none; } }
+  .deco.d1{ top:0%; left:1%; } .deco.d2{ top:2%; right:2%; animation-delay:.4s; }
+  .deco.d3{ top:36%; left:-1%; animation-delay:.9s; } .deco.d4{ top:34%; right:-1%; animation-delay:.2s; }
+  @keyframes floaty{ 0%,100%{transform:translateY(0) rotate(0);} 50%{transform:translateY(-8px) rotate(4deg);} }
+
+  header{ text-align:center; margin-bottom:20px; }
+  .headline{
+    font-family:'Fredoka',sans-serif; font-weight:700; font-size:clamp(1.6rem,5vw,2.3rem);
+    background:linear-gradient(120deg, var(--sky), var(--purple));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    margin:6px 0 4px; letter-spacing:.5px;
+  }
+  .subtitle{ font-weight:700; color:var(--ink-dim); font-size:.95rem; }
+
+  /* ---------- student management ---------- */
+  .panel{
+    background:var(--card); border:2px solid var(--card-border); border-radius:26px;
+    padding:18px 20px 20px; margin-bottom:26px;
+  }
+  .panel-title{ font-family:'Fredoka',sans-serif; font-weight:600; font-size:1.02rem; margin-bottom:12px; color:var(--ink); }
+  .add-row{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  .add-row input[type=text]{
+    flex:1; min-width:160px; font-size:1rem; font-weight:700; color:var(--ink);
+    background:#fff; border:2px solid var(--card-border); border-radius:14px; padding:11px 14px;
+  }
+  .add-row input[type=text]:focus-visible{ outline:3px solid var(--sky); outline-offset:1px; }
+  .pill-btn{
+    font-family:'Fredoka',sans-serif; font-weight:600; font-size:.92rem; color:#fff; border:none;
+    border-radius:14px; padding:11px 20px; cursor:pointer; min-height:44px;
+    box-shadow:0 4px 0 rgba(0,0,0,0.12); transition:transform .08s ease, box-shadow .08s ease, opacity .15s ease;
+  }
+  .pill-btn:active:not(:disabled){ transform:translateY(3px); box-shadow:0 1px 0 rgba(0,0,0,0.12); }
+  .pill-btn:disabled{ opacity:.4; cursor:not-allowed; }
+  .pill-btn.add{ background:var(--mint); }
+  .pill-btn.ghost{
+    background:#fff; color:var(--ink); border:2px solid var(--card-border);
+    box-shadow:none; font-weight:700;
+  }
+  .pill-btn.ghost:active:not(:disabled){ transform:translateY(1px); }
+  .pill-btn.danger{ background:var(--coral); }
+
+  details.paste-details{ margin-bottom:14px; }
+  details.paste-details summary{
+    cursor:pointer; font-weight:800; color:var(--sky); font-size:.88rem; list-style:none;
+    display:inline-flex; align-items:center; gap:6px;
+  }
+  details.paste-details summary::-webkit-details-marker{ display:none; }
+  details.paste-details summary:before{ content:'📋'; }
+  .paste-box{ margin-top:10px; display:flex; flex-direction:column; gap:8px; }
+  .paste-box textarea{
+    width:100%; min-height:80px; font-family:inherit; font-size:.95rem; font-weight:600;
+    border:2px solid var(--card-border); border-radius:14px; padding:10px 12px; resize:vertical;
+    color:var(--ink);
+  }
+
+  .student-list{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; min-height:2px; }
+  .student-chip{
+    display:flex; align-items:center; gap:6px;
+    background:#fff; border:2px solid var(--card-border); border-radius:999px;
+    padding:6px 8px 6px 14px; font-weight:700; font-size:.9rem; color:var(--ink);
+  }
+  .student-chip .remove-chip{
+    width:22px; height:22px; border-radius:50%; border:none; background:var(--card);
+    color:var(--ink-dim); font-size:.85rem; cursor:pointer; display:flex; align-items:center; justify-content:center;
+    line-height:1;
+  }
+  .student-chip .remove-chip:hover{ background:var(--coral); color:#fff; }
+
+  .panel-footer{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; }
+  .count-readout{ font-weight:800; color:var(--ink-dim); font-size:.85rem; }
+  .toggle-row{ display:flex; align-items:center; gap:8px; font-weight:800; font-size:.85rem; color:var(--ink-dim); }
+  .toggle-switch{
+    position:relative; width:44px; height:24px; border-radius:999px; background:#DAD5F5; border:none; cursor:pointer; flex:none;
+  }
+  .toggle-switch::after{
+    content:''; position:absolute; top:2px; left:2px; width:20px; height:20px; border-radius:50%; background:#fff;
+    transition:left .18s ease; box-shadow:0 1px 3px rgba(0,0,0,0.25);
+  }
+  .toggle-switch.on{ background:var(--mint); }
+  .toggle-switch.on::after{ left:22px; }
+
+  /* ---------- wheel section ---------- */
+  .wheel-section{ display:flex; flex-direction:column; align-items:center; }
+  .wheel-shell{
+    position:relative; width:min(88vw, 440px); aspect-ratio:1/1; margin-bottom:6px;
+  }
+  .pointer{
+    position:absolute; top:-6px; left:50%; transform:translateX(-50%);
+    width:0; height:0; z-index:6;
+    border-left:16px solid transparent; border-right:16px solid transparent;
+    border-top:26px solid var(--ink);
+    filter:drop-shadow(0 3px 4px rgba(0,0,0,0.25));
+  }
+  .wheel-canvas-wrap{
+    position:absolute; inset:0; border-radius:50%; overflow:hidden;
+    box-shadow:0 16px 40px rgba(43,37,96,0.16);
+    border:6px solid #fff;
+    outline:3px solid var(--card-border);
+  }
+  #wheelCanvas{ display:block; width:100%; height:100%; will-change:transform; }
+  .hub-btn{
+    position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+    width:26%; height:26%; border-radius:50%;
+    background:linear-gradient(135deg, var(--coral), var(--orange));
+    color:#fff; border:4px solid #fff; box-shadow:0 6px 16px rgba(0,0,0,0.22);
+    font-family:'Fredoka',sans-serif; font-weight:700; font-size:clamp(.85rem,3vw,1.1rem);
+    cursor:pointer; z-index:5; display:flex; align-items:center; justify-content:center;
+    letter-spacing:.5px; transition:transform .08s ease;
+  }
+  .hub-btn:active:not(:disabled){ transform:translate(-50%,-50%) scale(0.94); }
+  .hub-btn:disabled{ opacity:.55; cursor:not-allowed; }
+
+  .empty-state{
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:20px;
+  }
+  .empty-state .emoji{ font-size:3rem; margin-bottom:8px; }
+  .empty-state .line1{ font-family:'Fredoka',sans-serif; font-weight:600; font-size:1.15rem; margin-bottom:4px; }
+  .empty-state .line2{ color:var(--ink-dim); font-weight:700; font-size:.9rem; }
+
+  .hint-text{ margin-top:12px; font-weight:800; color:var(--ink-dim); font-size:.88rem; text-align:center; min-height:1.2em; }
+
+  .tagline{ margin-top:30px; text-align:center; font-family:'Fredoka',sans-serif; font-weight:600; font-size:.88rem; color:var(--ink-dim); letter-spacing:.5px; }
+
+  /* ---------- winner modal ---------- */
+  .modal-backdrop{
+    position:fixed; inset:0; background:rgba(43,37,96,0.42); z-index:80;
+    display:flex; align-items:center; justify-content:center; padding:20px;
+    opacity:0; pointer-events:none; transition:opacity .25s ease;
+  }
+  .modal-backdrop.show{ opacity:1; pointer-events:auto; }
+  .winner-card{
+    background:#fff; border-radius:30px; padding:34px 30px 28px; max-width:360px; width:100%;
+    text-align:center; box-shadow:0 24px 60px rgba(43,37,96,0.3);
+    transform:scale(.85) translateY(14px); opacity:0; transition:transform .32s cubic-bezier(.2,1.4,.4,1), opacity .28s ease;
+  }
+  .modal-backdrop.show .winner-card{ transform:scale(1) translateY(0); opacity:1; }
+  @media (prefers-reduced-motion: reduce){
+    .winner-card{ transition:opacity .2s ease; transform:none !important; }
+  }
+  .winner-eyebrow{
+    font-family:'Fredoka',sans-serif; font-weight:700; font-size:1.05rem; color:var(--purple); letter-spacing:1px;
+  }
+  .winner-star{ font-size:2.6rem; margin:8px 0; }
+  .winner-name{
+    font-family:'Fredoka',sans-serif; font-weight:700; font-size:clamp(1.6rem,7vw,2.1rem); color:var(--ink);
+    word-break:break-word; margin-bottom:6px;
+  }
+  .winner-sub{ color:var(--ink-dim); font-weight:700; font-size:.92rem; margin-bottom:22px; }
+  .winner-actions{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+
+  .confetti-layer{ position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:90; }
+  .confetto{ position:absolute; top:-20px; width:9px; height:14px; border-radius:2px; animation:fall 1.7s ease-in forwards; }
+  @keyframes fall{ to{ transform:translateY(105vh) rotate(400deg); opacity:.15; } }
+  @media (prefers-reduced-motion: reduce){ .confetto{ display:none; } }
+
+  @media (max-width:420px){
+    .add-row{ flex-direction:column; }
+    .add-row .pill-btn{ width:100%; }
+  }
+</style>
+</head>
+<body>
+
+<button class="sound-toggle" id="soundToggle" aria-pressed="true" aria-label="Turn sound off">🔊</button>
+
+<div class="page">
+  <div class="deco d1" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24"><path fill="#FFCE45" d="M12 2l2.4 6.6L21 10l-5.3 4.3L17.5 21 12 17.3 6.5 21l1.8-6.7L3 10l6.6-1.4z"/></svg></div>
+  <div class="deco d2" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#A374FF"/></svg></div>
+  <div class="deco d3" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24"><path fill="#4FD8B0" d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg></div>
+  <div class="deco d4" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#FF7A6E"/></svg></div>
+
+  <header>
+    <h1 class="headline">WHO'S NEXT?</h1>
+    <p class="subtitle">Spin the Wheel & Let's Discover!</p>
+  </header>
+
+  <section class="panel">
+    <details class="paste-details" id="pasteDetails" style="float:right; margin-top:-2px;">
+      <summary>Paste Student Names</summary>
+      <div class="paste-box">
+        <textarea id="pasteArea" placeholder="Paste names — one per line or separated by commas" aria-label="Paste multiple student names"></textarea>
+        <button class="pill-btn add" id="pasteAddBtn" type="button">Add Pasted Names</button>
+      </div>
+    </details>
+    <div class="panel-title">ADD YOUR STUDENTS</div>
+    <div class="add-row" id="addForm">
+      <label for="nameInput" class="sr-only">Student name</label>
+      <input type="text" id="nameInput" placeholder="Type a student's name" autocomplete="off" maxlength="40">
+      <button class="pill-btn add" id="addBtn" type="button">+ Add</button>
+    </div>
+
+    <div class="student-list" id="studentList" aria-label="Current students"></div>
+
+    <div class="panel-footer">
+      <span class="count-readout" id="countReadout">0 students added</span>
+      <div style="display:flex; align-items:center; gap:16px; flex-wrap:wrap;">
+        <div class="toggle-row">
+          <span>Remove winner after spin:</span>
+          <button type="button" class="toggle-switch" id="removeWinnerToggle" role="switch" aria-checked="false" aria-label="Remove winner after spin"></button>
+        </div>
+        <button class="pill-btn ghost" id="clearAllBtn" type="button">Clear All</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="wheel-section">
+    <div class="wheel-shell" id="wheelShell">
+      <div class="pointer" aria-hidden="true"></div>
+      <div class="wheel-canvas-wrap" id="wheelCanvasWrap">
+        <canvas id="wheelCanvas" role="img" aria-label="Spinner wheel with student names"></canvas>
+        <div class="empty-state" id="emptyState">
+          <div class="emoji">🎡</div>
+          <div class="line1">Let's add some names!</div>
+          <div class="line2">Add your students to start the adventure.</div>
+        </div>
+      </div>
+      <button class="hub-btn" id="spinBtn" disabled aria-label="Spin the wheel">SPIN!</button>
+    </div>
+    <div class="hint-text" id="hintText"></div>
+    <div class="sr-only" id="liveRegion" role="status" aria-live="polite"></div>
+  </section>
+
+  <p class="tagline">Your turn could be next! ✨</p>
+</div>
+
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="winner-card" role="dialog" aria-modal="true" aria-labelledby="winnerName">
+    <div class="winner-eyebrow">YOU'RE UP!</div>
+    <div class="winner-star" aria-hidden="true">⭐</div>
+    <div class="winner-name" id="winnerName">Sara</div>
+    <div class="winner-sub">Get ready for your challenge!</div>
+    <div class="winner-actions">
+      <button class="pill-btn add" id="spinAgainBtn" type="button">Spin Again</button>
+      <button class="pill-btn ghost" id="closeModalBtn" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="confetti-layer" id="confettiLayer" aria-hidden="true"></div>
+
+<script>
+(function(){
+  // ---------- state ----------
+  let students = [];
+  let removeWinnerOn = false;
+  let spinning = false;
+  let soundOn = true;
+  let audioCtx = null;
+  let currentRotation = 0; // accumulated degrees, always increasing
+  let rafId = null;
+
+  const PALETTE = ['#3FA9F5','#FFCE45','#FF7A6E','#FFA344','#A374FF','#4FD8B0','#2FC9C0'];
+
+  // ---------- DOM ----------
+  const nameInput = document.getElementById('nameInput');
+  const addForm = document.getElementById('addForm');
+  const studentListEl = document.getElementById('studentList');
+  const countReadout = document.getElementById('countReadout');
+  const clearAllBtn = document.getElementById('clearAllBtn');
+  const removeWinnerToggle = document.getElementById('removeWinnerToggle');
+  const pasteArea = document.getElementById('pasteArea');
+  const pasteAddBtn = document.getElementById('pasteAddBtn');
+  const pasteDetails = document.getElementById('pasteDetails');
+
+  const wheelShell = document.getElementById('wheelShell');
+  const canvas = document.getElementById('wheelCanvas');
+  const ctx = canvas.getContext('2d');
+  const emptyState = document.getElementById('emptyState');
+  const spinBtn = document.getElementById('spinBtn');
+  const hintText = document.getElementById('hintText');
+  const liveRegion = document.getElementById('liveRegion');
+
+  const soundToggle = document.getElementById('soundToggle');
+
+  const modalBackdrop = document.getElementById('modalBackdrop');
+  const winnerNameEl = document.getElementById('winnerName');
+  const spinAgainBtn = document.getElementById('spinAgainBtn');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+  const confettiLayer = document.getElementById('confettiLayer');
+
+  // ---------- audio ----------
+  function getAudioCtx(){
+    if(!audioCtx){ audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+    return audioCtx;
+  }
+  function tone(freq, duration, delay, gain, type){
+    if(!soundOn) return;
+    const ac = getAudioCtx();
+    const osc = ac.createOscillator();
+    const g = ac.createGain();
+    osc.type = type || 'sine';
+    osc.frequency.value = freq;
+    osc.connect(g); g.connect(ac.destination);
+    const startAt = ac.currentTime + (delay || 0);
+    g.gain.setValueAtTime(0, startAt);
+    g.gain.linearRampToValueAtTime(gain || 0.16, startAt + 0.012);
+    g.gain.linearRampToValueAtTime(0, startAt + duration);
+    osc.start(startAt);
+    osc.stop(startAt + duration + 0.02);
+  }
+  function tick(pitchFactor){
+    tone(520 + pitchFactor*380, 0.055, 0, 0.14, 'square');
+  }
+  function celebrationChime(){
+    tone(587, 0.16, 0, 0.16);
+    tone(740, 0.16, 0.13, 0.16);
+    tone(880, 0.32, 0.26, 0.18);
+  }
+
+  // ---------- student management ----------
+  function normalizeName(n){ return n.trim().replace(/\s+/g,' '); }
+
+  function addStudent(name){
+    const clean = normalizeName(name);
+    if(!clean) return;
+    students.push(clean);
+    renderAll();
+  }
+
+  function addMany(text){
+    const parts = text.split(/[\n,]+/).map(normalizeName).filter(Boolean);
+    if(parts.length === 0) return;
+    students = students.concat(parts);
+    renderAll();
+  }
+
+  function removeStudentAt(idx){
+    students.splice(idx,1);
+    renderAll();
+  }
+
+  function clearAll(){
+    students = [];
+    renderAll();
+    announce('All students cleared.');
+  }
+
+  function renderStudentList(){
+    studentListEl.innerHTML = '';
+    students.forEach((name, idx)=>{
+      const chip = document.createElement('div');
+      chip.className = 'student-chip';
+      const label = document.createElement('span');
+      label.textContent = name;
+      const rm = document.createElement('button');
+      rm.className = 'remove-chip';
+      rm.type = 'button';
+      rm.setAttribute('aria-label', 'Remove ' + name);
+      rm.textContent = '✕';
+      rm.disabled = spinning;
+      rm.addEventListener('click', ()=>{ if(!spinning) removeStudentAt(idx); });
+      chip.appendChild(label);
+      chip.appendChild(rm);
+      studentListEl.appendChild(chip);
+    });
+    countReadout.textContent = students.length + (students.length === 1 ? ' student added' : ' students added');
+  }
+
+  function updateSpinAvailability(){
+    emptyState.style.display = students.length === 0 ? 'flex' : 'none';
+    canvas.style.display = students.length === 0 ? 'none' : 'block';
+
+    if(spinning){
+      spinBtn.disabled = true;
+    } else if(students.length === 0){
+      spinBtn.disabled = true;
+      hintText.textContent = '';
+    } else if(students.length === 1){
+      spinBtn.disabled = true;
+      hintText.textContent = 'Add at least one more student to spin!';
+    } else {
+      spinBtn.disabled = false;
+      hintText.textContent = '';
+    }
+  }
+
+  function setControlsDisabled(disabled){
+    nameInput.disabled = disabled;
+    document.getElementById('addBtn').disabled = disabled;
+    clearAllBtn.disabled = disabled;
+    pasteAddBtn.disabled = disabled;
+    pasteArea.disabled = disabled;
+    removeWinnerToggle.disabled = disabled;
+    [...studentListEl.querySelectorAll('.remove-chip')].forEach(b => b.disabled = disabled);
+  }
+
+  function announce(text){ liveRegion.textContent = text; }
+
+  function renderAll(){
+    renderStudentList();
+    updateSpinAvailability();
+    drawWheel();
+  }
+
+  // ---------- wheel drawing ----------
+  function resizeCanvas(){
+    const rect = canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    drawWheel();
+  }
+
+  function luminance(hex){
+    const c = hex.replace('#','');
+    const r = parseInt(c.substr(0,2),16)/255;
+    const g = parseInt(c.substr(2,2),16)/255;
+    const b = parseInt(c.substr(4,2),16)/255;
+    const lin = v => v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4);
+    return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
+  }
+
+  function segmentColor(i){
+    const base = PALETTE[i % PALETTE.length];
+    const ring = Math.floor(i / PALETTE.length) % 2;
+    if(ring === 0) return base;
+    // slightly lighten for the second pass through the palette
+    const c = base.replace('#','');
+    const r = Math.min(255, parseInt(c.substr(0,2),16) + 26);
+    const g = Math.min(255, parseInt(c.substr(2,2),16) + 26);
+    const b = Math.min(255, parseInt(c.substr(4,2),16) + 26);
+    return '#' + [r,g,b].map(v=>v.toString(16).padStart(2,'0')).join('');
+  }
+
+  function drawWheel(){
+    const rect = canvas.getBoundingClientRect();
+    const w = rect.width, h = rect.height;
+    if(w === 0 || h === 0) return;
+    ctx.clearRect(0,0,w,h);
+    if(students.length === 0) return;
+
+    const cx = w/2, cy = h/2;
+    const radius = Math.min(w,h)/2 - 2;
+    const n = students.length;
+    const anglePer = (Math.PI*2) / n;
+
+    // font sizing based on segment count
+    const fontSize = Math.max(11, Math.min(24, 260 / n));
+    const labelRadius = radius * 0.62;
+
+    for(let i=0;i<n;i++){
+      const startA = -Math.PI/2 + i*anglePer;
+      const endA = startA + anglePer;
+      const fill = segmentColor(i);
+
+      ctx.beginPath();
+      ctx.moveTo(cx,cy);
+      ctx.arc(cx,cy,radius,startA,endA);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // label
+      const textColor = luminance(fill) > 0.5 ? '#2B2560' : '#ffffff';
+      const midA = startA + anglePer/2;
+      ctx.save();
+      ctx.translate(cx,cy);
+      ctx.rotate(midA);
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = textColor;
+      ctx.font = '700 ' + fontSize + 'px Fredoka, sans-serif';
+
+      const maxWidth = Math.max(24, 2*Math.sin(anglePer/2)*labelRadius*0.92 * (n <= 6 ? 1.8 : 1) );
+      let label = students[i];
+      let metrics = ctx.measureText(label);
+      if(metrics.width > maxWidth){
+        while(label.length > 1 && ctx.measureText(label + '…').width > maxWidth){
+          label = label.slice(0, -1);
+        }
+        label = label + '…';
+      }
+      ctx.fillText(label, labelRadius, 0);
+      ctx.restore();
+    }
+
+    // subtle rim
+    ctx.beginPath();
+    ctx.arc(cx,cy,radius,0,Math.PI*2);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.stroke();
+  }
+
+  // ---------- spin mechanics ----------
+  function cryptoRandomIndex(n){
+    if(window.crypto && window.crypto.getRandomValues){
+      const buf = new Uint32Array(1);
+      // rejection sampling for uniformity
+      const max = Math.floor(0xFFFFFFFF / n) * n;
+      let v;
+      do { window.crypto.getRandomValues(buf); v = buf[0]; } while(v >= max);
+      return v % n;
+    }
+    return Math.floor(Math.random()*n);
+  }
+
+  function easeSpin(t){
+    // two-stage ease: energetic majority, then pronounced creep for anticipation
+    if(t < 0.72){
+      const local = t/0.72;
+      return 0.86 * (1 - Math.pow(1-local, 3.2));
+    } else {
+      const local = (t-0.72)/0.28;
+      return 0.86 + 0.14 * (1 - Math.pow(1-local, 5.5));
+    }
+  }
+
+  function spin(){
+    if(spinning || students.length < 2) return;
+    spinning = true;
+    setControlsDisabled(true);
+    updateSpinAvailability();
+    modalBackdrop.classList.remove('show');
+    getAudioCtx();
+    announce('Spinning the wheel...');
+
+    const n = students.length;
+    const anglePerDeg = 360 / n;
+    const winnerIndex = cryptoRandomIndex(n);
+    const centerDeg = (winnerIndex + 0.5) * anglePerDeg;
+    const requiredMod = ((360 - centerDeg) % 360 + 360) % 360;
+
+    const extraSpins = 6 + Math.floor(Math.random()*4); // 6..9 full spins
+    const prevMod = ((currentRotation % 360) + 360) % 360;
+    const deltaToAlign = ((requiredMod - prevMod) % 360 + 360) % 360;
+    const totalDelta = extraSpins*360 + deltaToAlign;
+    const startRotation = currentRotation;
+    const targetRotation = startRotation + totalDelta;
+
+    const duration = 5200 + Math.min(1400, n*20); // slightly longer for bigger wheels
+    const startTime = performance.now();
+    let lastBoundaryIndex = Math.floor((startRotation % 360) / anglePerDeg);
+
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    function frame(now){
+      const elapsed = now - startTime;
+      const t = Math.min(1, elapsed/duration);
+      const eased = reduceMotion ? t : easeSpin(t);
+      currentRotation = startRotation + totalDelta*eased;
+
+      canvas.style.transform = 'rotate(' + currentRotation + 'deg)';
+
+      // boundary-crossing ticks
+      const curBoundaryIndex = Math.floor((currentRotation % 360) / anglePerDeg);
+      if(curBoundaryIndex !== lastBoundaryIndex){
+        lastBoundaryIndex = curBoundaryIndex;
+        tick(t);
+      }
+
+      if(t < 1){
+        rafId = requestAnimationFrame(frame);
+      } else {
+        currentRotation = targetRotation;
+        canvas.style.transform = 'rotate(' + currentRotation + 'deg)';
+        finishSpin(winnerIndex);
+      }
+    }
+    rafId = requestAnimationFrame(frame);
+  }
+
+  function finishSpin(winnerIndex){
+    spinning = false;
+    const winnerName = students[winnerIndex];
+    celebrationChime();
+    spawnConfetti();
+    showWinnerModal(winnerName);
+    announce('Selected student: ' + winnerName + '. Congratulations!');
+
+    if(removeWinnerOn){
+      students.splice(winnerIndex,1);
+    }
+    setControlsDisabled(false);
+    renderStudentList();
+    updateSpinAvailability();
+    // do not redraw wheel rotation-reset; redraw content in place (rotation retained via transform)
+    drawWheel();
+  }
+
+  function spawnConfetti(){
+    const colors = PALETTE;
+    for(let i=0;i<30;i++){
+      const el = document.createElement('div');
+      el.className = 'confetto';
+      el.style.left = (Math.random()*100) + 'vw';
+      el.style.background = colors[i % colors.length];
+      el.style.animationDelay = (Math.random()*0.3) + 's';
+      confettiLayer.appendChild(el);
+      setTimeout(()=>el.remove(), 2300);
+    }
+  }
+
+  function showWinnerModal(name){
+    winnerNameEl.textContent = name;
+    modalBackdrop.classList.add('show');
+    closeModalBtn.focus();
+  }
+  function hideWinnerModal(){
+    modalBackdrop.classList.remove('show');
+    spinBtn.focus();
+  }
+
+  // ---------- events ----------
+  function handleAddFromInput(){
+    addStudent(nameInput.value);
+    nameInput.value = '';
+    nameInput.focus();
+  }
+  document.getElementById('addBtn').addEventListener('click', handleAddFromInput);
+  nameInput.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter'){
+      e.preventDefault();
+      handleAddFromInput();
+    }
+  });
+
+  pasteAddBtn.addEventListener('click', ()=>{
+    addMany(pasteArea.value);
+    pasteArea.value = '';
+    pasteDetails.removeAttribute('open');
+  });
+
+  clearAllBtn.addEventListener('click', ()=>{
+    if(spinning) return;
+    clearAll();
+  });
+
+  removeWinnerToggle.addEventListener('click', ()=>{
+    removeWinnerOn = !removeWinnerOn;
+    removeWinnerToggle.classList.toggle('on', removeWinnerOn);
+    removeWinnerToggle.setAttribute('aria-checked', String(removeWinnerOn));
+  });
+
+  spinBtn.addEventListener('click', spin);
+  spinAgainBtn.addEventListener('click', ()=>{
+    hideWinnerModal();
+    setTimeout(spin, 120);
+  });
+  closeModalBtn.addEventListener('click', hideWinnerModal);
+  modalBackdrop.addEventListener('click', (e)=>{
+    if(e.target === modalBackdrop) hideWinnerModal();
+  });
+  document.addEventListener('keydown', (e)=>{
+    if(e.key === 'Escape' && modalBackdrop.classList.contains('show')) hideWinnerModal();
+  });
+
+  soundToggle.addEventListener('click', ()=>{
+    soundOn = !soundOn;
+    soundToggle.textContent = soundOn ? '🔊' : '🔇';
+    soundToggle.classList.toggle('off', !soundOn);
+    soundToggle.setAttribute('aria-pressed', String(soundOn));
+    soundToggle.setAttribute('aria-label', soundOn ? 'Turn sound off' : 'Turn sound on');
+  });
+
+  window.addEventListener('resize', resizeCanvas);
+
+  // ---------- init ----------
+  renderAll();
+  resizeCanvas();
+})();
+</script>
+</body>
+</html>
